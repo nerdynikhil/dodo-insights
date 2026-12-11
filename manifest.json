@@ -1,0 +1,38 @@
+{
+  "manifest_version": 3,
+  "name": "Dodo Insights+",
+  "version": "0.3.0",
+  "description": "Detailed sales numbers (sales per day, countries, plans, hours, refunds) inside the Dodo Payments dashboard.",
+  "permissions": [
+    "storage",
+    "unlimitedStorage"
+  ],
+  "host_permissions": [
+    "https://live.dodopayments.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://app.dodopayments.com/*"
+      ],
+      "js": [
+        "insights.js",
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "names.local.json"
+      ],
+      "matches": [
+        "https://app.dodopayments.com/*"
+      ]
+    }
+  ]
+}
