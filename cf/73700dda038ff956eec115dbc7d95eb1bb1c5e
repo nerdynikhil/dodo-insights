@@ -1,0 +1,39 @@
+.gitignore
+  s_7004d686ca5d5d::t_78a7c60c2b2cb1 1-2
+README.md
+  s_7004d686ca5d5d::t_e25dd3e31d3520 1-48
+background.js
+  s_70e9baf927bd0e::t_1d3b2a2d57aee7 1-253
+content.js
+  s_7004d686ca5d5d::t_a276ad094c8654 1-1058
+insights.js
+  s_7004d686ca5d5d::t_68942ea6929c79 1-749
+manifest.json
+  s_7004d686ca5d5d::t_ba999fc9abc74a 1-38
+names.local.example.json
+  s_7004d686ca5d5d::t_d1d63b4a2592c6 1-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cf73700dda038ff956eec115dbc7d95eb1bb1c5e",
+  "prompts": {},
+  "sessions": {
+    "s_7004d686ca5d5d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d2cb1ae4-2aef-4329-8f61-c49ea8dcb0a1",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Nikhil Barik <nikhil.barik@telekom-digital.com>"
+    },
+    "s_70e9baf927bd0e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "efbdc3a4-d0a4-4b56-9c02-f0dcfd739281",
+        "model": "unknown"
+      },
+      "human_author": "Nikhil Barik <nikhil.barik@telekom-digital.com>"
+    }
+  }
+}
