@@ -98,7 +98,7 @@ async function checkKey(key) {
   const ref = await probe('/refunds?page_size=1');
   if (ref.status === 403) warnings.push('No refunds permission: refunds will show as 0.');
   const prod = await probe('/products?page_size=1');
-  if (prod.status === 403) warnings.push('No products permission: plan names come from a built-in list.');
+  if (prod.status === 403) warnings.push('No products permission: product names will show as ids.');
   let account = '';
   try { const it = JSON.parse(pay.body).items?.[0]; if (it?.business_id) account = it.business_id; } catch { /* ignore */ }
   return { ok: true, warnings, account, refundsOk: ref.status !== 403 };

@@ -263,15 +263,9 @@ globalThis.DIExtra = (() => {
       if (refPrice[pid]) x.real.push(s.g / refPrice[pid]);
     }
     const products = Object.values(prod).map((x) => ({ ...x, name: x.pid === '?' ? 'Loading…' : H.productName(x.pid), aov: safeDiv(x.g, x.n), refRate: safeDiv(x.ref, x.n), realization: x.real.length ? x.real.reduce((a, b) => a + b, 0) / x.real.length : null, refPrice: refPrice[x.pid] })).sort((a, b) => b.g - a.g);
-    const TB = { pdt_0Nq84t8cBOAGORC4l1j5b: 1, pdt_0Nq850ISyPpQ6NLjbv72y: 3, pdt_0Nq853dHZaIutdzbrRGNe: 5 };
-    const tiers = { 1: 0, 3: 0, 5: 0 };
-    let tbTotal = 0;
-    for (const s of R) { const t = TB[s.p.pr?.[0]?.[0]]; if (t) { tiers[t]++; tbTotal++; } }
     const discR = R.filter((s) => s.p.dc), fullR = R.filter((s) => !s.p.dc);
     const pricing = {
       products,
-      tiers, tbTotal,
-      upsell: safeDiv(tiers[3] + tiers[5], tbTotal),
       discShare: safeDiv(discR.length, R.length),
       discAov: safeDiv(discR.reduce((a, s) => a + s.g, 0), discR.length),
       fullAov: safeDiv(fullR.reduce((a, s) => a + s.g, 0), fullR.length),
@@ -385,7 +379,7 @@ globalThis.DIExtra = (() => {
 
     // Today / pacing
     const L = X.live;
-    const nowTxt = `${String(Math.floor(X.nowMin / 60)).padStart(2, '0')}:${String(X.nowMin % 60).padStart(2, '0')} ${c.tz === 'UTC' ? 'UTC' : 'IST'}`;
+    const nowTxt = `${String(Math.floor(X.nowMin / 60)).padStart(2, '0')}:${String(X.nowMin % 60).padStart(2, '0')} ${H.tzShort(c.tz)}`;
     const liveSec = section('sec-live', 'Today, live', `Up to ${nowTxt}, compared with the same time on earlier days. Not affected by the range filter.`, tiles([
       tile('Sales so far', num(L.today.n), `${m0(L.today.g)} gross`),
       tile('vs yesterday, same time', vs(L.today.g, L.yday.g), `${num(L.yday.n)} sales · ${m0(L.yday.g)}`),
@@ -418,7 +412,7 @@ globalThis.DIExtra = (() => {
         ${card('Gross per week', H.barChart('wk', { labels: X.weeks.map((w) => H.prettyDay(w.a)), series: [{ name: 'Gross', color: '#A6E500', values: X.weeks.map((w) => w.g) }], fmt: moneyFmt(H), height: 210, W: 560, tipTitle: (i) => `Week of ${H.prettyDay(X.weeks[i].a)}${X.weeks[i].partial ? ' (so far)' : ''}${X.weeks[i].wow != null ? ` · WoW ${(X.weeks[i].wow * 100).toFixed(0)}%` : ''}` }))}
         ${card('Monthly P&L', H.barChart('mpl', { labels: X.months.map((m) => monthName(H, m.m).slice(0, 3)), series: [
           { name: 'Net', color: '#A6E500', values: X.months.map((m) => Math.max(0, m.net)) },
-          { name: 'Dodo fees', color: '#FFB86A', values: X.months.map((m) => m.f) },
+          { name: 'Dodo fees (est.)', color: '#FFB86A', values: X.months.map((m) => m.f) },
           { name: 'Tax', color: '#8E51FF', values: X.months.map((m) => m.t) },
           { name: 'Refunds', color: '#FF637E', values: X.months.map((m) => m.rf) },
         ], fmt: moneyFmt(H), height: 210, W: 560, tipTitle: (i) => `${monthName(H, X.months[i].m)}${X.months[i].partial ? ' (so far)' : ''} · gross ${m0(X.months[i].g)}` }), legendHtml([{ name: 'Net', color: '#A6E500' }, { name: 'Fees', color: '#FFB86A' }, { name: 'Tax', color: '#8E51FF' }, { name: 'Refunds', color: '#FF637E' }]))}
@@ -469,7 +463,7 @@ globalThis.DIExtra = (() => {
     const where = [
       { name: 'Net to you', value: Math.max(0, Pn.net - (opts.adSpend ? Pn.spend : 0)), color: '#A6E500' },
       ...(opts.adSpend ? [{ name: 'Ad spend', value: Math.min(Pn.spend, Math.max(0, Pn.net)), color: '#7C86FF' }] : []),
-      { name: 'Dodo fees', value: Pn.f, color: '#FFB86A' },
+      { name: 'Dodo fees (est.)', value: Pn.f, color: '#FFB86A' },
       { name: 'Tax / VAT', value: Pn.t, color: '#8E51FF' },
       { name: 'Refunds', value: Pn.rf, color: '#FF637E' },
     ];
@@ -478,7 +472,7 @@ globalThis.DIExtra = (() => {
       ${card('Revenue by app', donut(H, 'd-brand', mixBrand, { fmt: m0, center: m0(Pn.g), sub: 'gross' }))}
       ${card('Where each gross dollar goes', donut(H, 'd-where', where, { fmt: m0, center: pct(Pn.g ? Math.max(0, Pn.net - (opts.adSpend ? Pn.spend : 0)) / Pn.g : 0), sub: opts.adSpend ? 'kept after ads' : 'kept' }))}
       ${card('Revenue by region', donut(H, 'd-region', topN(X.geo.regions.map((r) => [r.r, r.g])), { fmt: m0, center: num(X.geo.regions.length), sub: 'regions' }))}
-      ${card('Toolbox plan mix', donut(H, 'd-tier', [1, 3, 5].map((t, i) => ({ name: `${t} Mac${t > 1 ? 's' : ''}`, value: X.pricing.tiers[t], color: ['#A6E500', '#8E51FF', '#7C86FF'][i] })), { fmt: (v) => `${num(v)} sales`, center: num(X.pricing.tbTotal), sub: 'Toolbox sales' }))}
+      ${card('Plan mix', donut(H, 'd-tier', topN(X.pricing.products.map((x) => [x.name, x.n])), { fmt: (v) => `${num(v)} sales`, center: num(X.pricing.products.reduce((a, x) => a + x.n, 0)), sub: 'sales' }))}
       ${card('New vs returning revenue', donut(H, 'd-new', [{ name: 'New customers', value: X.cust.newRev, color: '#A6E500' }, { name: 'Returning', value: Math.max(0, X.cust.retRev), color: '#8E51FF' }], { fmt: m0, center: num(X.cust.newN), sub: 'new customers' }))}
       ${card('Sales by payment method', donut(H, 'd-pm', topN(K0.methods.map((m) => [m.k, m.ok])), { fmt: (v) => `${num(v)} sales`, center: num(K0.ok), sub: 'sales' }))}
       ${card('Settlement currency', donut(H, 'd-settle', topN(Object.entries(X.geo.settle)), { fmt: m0, center: Object.keys(X.geo.settle).length, sub: 'currencies' }))}
@@ -518,10 +512,8 @@ globalThis.DIExtra = (() => {
     // Pricing
     const PR = X.pricing;
     const prodRows = PR.products.map((x) => [esc(x.name), num(x.n), m0(x.g), money(x.aov), x.refPrice ? money(x.refPrice) : '—', realCell(x.realization), pct(x.refRate), pct(x.n ? x.disc / x.n : 0)]);
-    const tierBar = PR.tbTotal ? `<div class="tier">${[1, 3, 5].map((t, i) => `<div style="flex:${PR.tiers[t] || 0.0001};background:${['#A6E500', '#8E51FF', '#7C86FF'][i]}" title="${t} Mac${t > 1 ? 's' : ''}: ${PR.tiers[t]}"></div>`).join('')}</div><div class="legend">${[1, 3, 5].map((t, i) => `<span><i style="background:${['#A6E500', '#8E51FF', '#7C86FF'][i]}"></i>${t} Mac${t > 1 ? 's' : ''} · ${num(PR.tiers[t])} (${pct(PR.tiers[t] / PR.tbTotal)})</span>`).join('')}</div>` : '<div class="dim sm">No Toolbox sales in range.</div>';
     const priceSec = section('sec-price', 'Pricing & products', `${rangeLabel}. "US price" is the median full-price US sale; "Realization" is what a sale brings in vs that (PPP and discounts pull it down).`, `<div class="grid2">
-      ${card('Toolbox plan mix', tierBar + tiles([
-        tile('Upsell rate', pct(PR.upsell), 'chose 3 or 5 Macs'),
+      ${card('Discounts', tiles([
         tile('Discounted sales', pct(PR.discShare), `${m0(PR.discRev)} revenue`),
         tile('AOV with discount', money(PR.discAov), `without: ${money(PR.fullAov)}`),
       ]))}
@@ -582,7 +574,7 @@ globalThis.DIExtra = (() => {
     const order = [1, 2, 3, 4, 5, 6, 0];
     const heatHtml = `<div class="heat"><div class="hrow hh"><span></span>${Array.from({ length: 24 }, (_, h) => `<span>${h % 3 === 0 ? String(h).padStart(2, '0') : ''}</span>`).join('')}</div>${order.map((d) => `<div class="hrow"><span class="hl">${H.WD[d]}</span>${T.heat[d].map((v, h) => `<span class="hc" style="background:rgba(166,229,0,${v ? 0.08 + 0.92 * (v / heatMax) : 0.03})" title="${H.WD[d]} ${String(h).padStart(2, '0')}:00 — ${v} sales"></span>`).join('')}</div>`).join('')}</div>`;
     const bestRows = T.bestDays.map((d) => [`${H.WD[H.weekdayOf(d.k)]} ${H.prettyDay(d.k)} ${d.k.slice(0, 4)}`, num(d.n), m0(d.g)]);
-    const timingSec = section('sec-timing', 'Timing', `${rangeLabel}. When people buy (${c.tz === 'UTC' ? 'UTC' : 'IST'}); useful for ad scheduling and launch timing.`, `<div class="grid2">
+    const timingSec = section('sec-timing', 'Timing', `${rangeLabel}. When people buy (${H.tzShort(c.tz)}); useful for ad scheduling and launch timing.`, `<div class="grid2">
       ${card('Sales heatmap: weekday × hour', heatHtml)}
       ${card('Best days ever (gross)', tableH([{ h: 'Day' }, { h: 'Sales', n: 1 }, { h: 'Gross', n: 1 }], bestRows))}
     </div>`);

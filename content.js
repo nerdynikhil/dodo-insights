@@ -3,33 +3,22 @@
   'use strict';
 
   // ---------- Known names (anything else falls back to an id) ----------
-  const BRANDS = {
-    brnd_0Nq84VrsAbbWNT8hPwMU4: 'Toolbox',
-    brnd_0NpbTzNpsmm1TWTCxX6rC: 'TileMyMac',
-    brnd_0NnxN9rwaHvegqxCKfcWO: 'OmniNotch',
-    brnd_0Non6WuZPKMkyj5IVF9wF: 'Letra',
-  };
-  // Optional private names: names.local.json (git-ignored) = { "brands": {id: name}, "products": {id: name} }.
+  const BRANDS = {};
+  const PRODUCTS = {};
+  // Very old payments can carry a business id instead of a brand id.
+  const BRAND_ALIAS = {};
+  // Optional private names: names.local.json (git-ignored) = { "brands": {id: name}, "products": {id: name}, "aliases": {id: brandId} }.
   const localNames = fetch(chrome.runtime.getURL('names.local.json'))
     .then((r) => (r.ok ? r.json() : {}))
-    .then((j) => { Object.assign(BRANDS, j.brands || {}); Object.assign(PRODUCTS, j.products || {}); derivedBrands = null; })
+    .then((j) => { Object.assign(BRANDS, j.brands || {}); Object.assign(PRODUCTS, j.products || {}); Object.assign(BRAND_ALIAS, j.aliases || {}); derivedBrands = null; if (state.data) { for (const p of state.data.payments) if (BRAND_ALIAS[p.b]) p.b = BRAND_ALIAS[p.b]; render(); } })
     .catch(() => {});
-  // Very old payments carry the business id instead of a brand id.
-  const BRAND_ALIAS = { bus_0Na00nhnUfs3UkMzKn9Iu: 'brnd_0NnxN9rwaHvegqxCKfcWO' };
-  const PRODUCTS = {
-    pdt_0Nq84t8cBOAGORC4l1j5b: 'Toolbox · 1 Mac',
-    pdt_0Nq850ISyPpQ6NLjbv72y: 'Toolbox · 3 Macs',
-    pdt_0Nq853dHZaIutdzbrRGNe: 'Toolbox · 5 Macs',
-    pdt_0Nnt4uAuG4Xx3ilrD5cwb: 'OmniNotch',
-    pdt_0NpbUSja95S0llYBZEv90: 'TileMyMac',
-    pdt_0NpbUabK82FpBZZDQad8s: 'TileMyMac (2nd plan)',
-    pdt_0Non6v1wILABukeAAD04b: 'Letra',
-  };
+  // Names typed in Settings (chrome.storage.local "customNames"); these win over everything else.
+  let customNames = { brands: {} };
   const PALETTE = ['#A6E500', '#8E51FF', '#E4E4E7', '#FF637E', '#7C86FF', '#FFB86A', '#00BBA7', '#6E6E73'];
   // Dodo settles in USD, EUR or GBP. Convert those to USD for one total.
   const SETTLE_TO_USD = { USD: 1, EUR: 1.15, GBP: 1.32 };
   // Dodo pricing: 4% + $0.40 per sale, +1.5% for international payments.
-  // Matched Dodo's own Net Volume within ~0.5% on this account (Nov 2026).
+  // This is an estimate from Dodo's standard pricing; your plan may differ.
   const feeOf = (usd, cc) => usd * 0.04 + 0.4 + (cc && cc !== 'US' ? usd * 0.015 : 0);
   // Very rough USD per major unit, only for currencies with no loaded payment yet.
   const FALLBACK_FX = { USD: 1, EUR: 1.16, GBP: 1.33, CAD: 0.72, AUD: 0.66, INR: 0.0115, MXN: 0.054, BRL: 0.18 };
@@ -39,7 +28,7 @@
     range: '30',
     group: 'day',
     brand: 'all',
-    tz: 'Asia/Kolkata',
+    tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
     data: null,
     sync: { type: 'idle' },
     showSettings: false,
@@ -75,12 +64,13 @@
 
   async function loadData() {
     await localNames;
-    const s = await chrome.storage.local.get(['apiKey', 'payments', 'refunds', 'meta', 'productNames', 'prefs']);
+    const s = await chrome.storage.local.get(['apiKey', 'payments', 'refunds', 'meta', 'productNames', 'prefs', 'customNames']);
     state.hasKey = !!s.apiKey;
     const payments = Object.values(s.payments || {});
     for (const p of payments) if (BRAND_ALIAS[p.b]) p.b = BRAND_ALIAS[p.b];
     state.data = { payments, refunds: Object.values(s.refunds || {}), meta: s.meta || {}, productNames: s.productNames || {} };
     derivedBrands = null;
+    customNames = { brands: { ...(s.customNames?.brands || {}) } };
     if (s.prefs && !state.prefsLoaded) { Object.assign(state, s.prefs); state.prefsLoaded = true; }
   }
   function savePrefs() {
@@ -184,7 +174,12 @@
     }
     return derivedBrands[id] || null;
   }
-  function brandName(id) { return BRANDS[id] || brandFromProducts(id) || 'Brand ' + String(id || '?').slice(-5); }
+  function baseBrandName(id) { return BRANDS[id] || brandFromProducts(id) || 'Brand ' + String(id || '?').slice(-5); }
+  function brandName(id) { return customNames.brands[id] || BRANDS[id] || brandFromProducts(id) || 'Brand ' + String(id || '?').slice(-5); }
+  const localTz = () => (state.tz !== 'UTC' ? state.tz : Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+  function tzShort(tz) {
+    try { return new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'short' }).formatToParts(new Date()).find((x) => x.type === 'timeZoneName')?.value || tz; } catch { return tz; }
+  }
   function productName(id, names) { return names[id] || PRODUCTS[id] || 'Product ' + String(id).slice(-6); }
   function flag(cc) {
     if (!cc || cc.length !== 2) return '🏳️';
@@ -523,6 +518,13 @@
     return Math.round(s / 86400) + ' days ago';
   }
 
+  function namesHtml() {
+    const ids = [...new Set((state.data?.payments || []).map((p) => p.b).filter(Boolean))];
+    if (!ids.length) return '';
+    return `<h3 style="margin-top:14px">Brand names</h3><p class="muted">Dodo only gives ids. Name your brands here; names stay in this browser.</p>
+      ${ids.map((id) => `<div class="keyrow"><input type="text" data-brand="${esc(id)}" value="${esc(customNames.brands[id] || '')}" placeholder="${esc(baseBrandName(id))}" autocomplete="off" spellcheck="false"></div>`).join('')}
+      <div class="keyrow"><button class="btn" data-act="savenames">Save names</button></div>`;
+  }
   function settingsHtml(first) {
     return `<div class="card setup">
       <h3>${first ? 'Connect your Dodo account' : 'Settings'}</h3>
@@ -530,6 +532,7 @@
       <div class="keyrow"><input type="password" id="di-key" placeholder="${state.hasKey ? '•••••••• (saved — paste to replace)' : 'Paste API key'}" autocomplete="off" spellcheck="false"><button class="btn pri" data-act="savekey" ${state.keyCheck?.status === 'checking' ? 'disabled' : ''}>${state.keyCheck?.status === 'checking' ? 'Checking…' : 'Save & sync'}</button></div>
       ${state.keyCheck && state.keyCheck.status !== 'good' ? `<div class="kc ${state.keyCheck.status}">${state.keyCheck.status === 'bad' ? '✗ ' : ''}${esc(state.keyCheck.message)}</div>` : ''}
       ${state.hasKey ? `<div class="keyrow"><button class="btn" data-act="resync">Re-download everything</button><button class="btn danger" data-act="forget">Remove key & cached data</button></div>` : ''}
+      ${namesHtml()}
       <p class="muted">First sync reads every payment's details once (country, plan, USD amount), so it takes a few minutes. After that only new payments are fetched.</p>
     </div>`;
   }
@@ -542,7 +545,7 @@
 
     const c = compute();
     const H = {
-      usdOf, feeOf, refundUsd, dayKey, hourOf, addDays, daysBetween, weekdayOf, weekStart, prettyDay, brandName, countryName, flag,
+      usdOf, feeOf, refundUsd, dayKey, hourOf, addDays, daysBetween, weekdayOf, weekStart, prettyDay, brandName, tzShort, countryName, flag,
       money, num, pct, esc, barChart, niceMax, niceScale, chartTips, WD, MONTHS, prettyMethod,
       productName: (id) => productName(id, state.data.productNames),
     };
@@ -582,7 +585,7 @@
     const kpis = [
       kpi('Sales', num(cur.sales), `${(cur.sales / cur.days).toFixed(1)}/day`, P && delta(cur.sales, P.sales)),
       kpi('Gross volume', money(cur.gross), 'incl. tax, USD', P && delta(cur.gross, P.gross), 'Settlement amount in USD, before Dodo fees'),
-      kpi('Net revenue', money(cur.net), `tax ${money(cur.tax, { cents: 0 })} · fees ≈${money(cur.fees, { cents: 0 })} · refunds ${money(cur.refundsUsd, { cents: 0 })}`, P && delta(cur.net, P.net), 'Gross − tax − refunds − estimated Dodo fees (4% + 40¢, +1.5% outside the US). Matches Dodo Net Volume within ~0.5%.'),
+      kpi('Net revenue', money(cur.net), `tax ${money(cur.tax, { cents: 0 })} · fees ≈${money(cur.fees, { cents: 0 })} · refunds ${money(cur.refundsUsd, { cents: 0 })}`, P && delta(cur.net, P.net), 'Gross − tax − refunds − estimated Dodo fees (4% + 40¢, +1.5% outside the US). Fees are an estimate; your actual Dodo pricing may differ.'),
       kpi('Avg order', money(cur.aov), `${money(cur.gross / cur.days)}/day`, P && delta(cur.aov, P.aov)),
       kpi('Refunds', num(cur.refundsN), cur.sales ? `${pct(cur.refundsN / cur.sales)} of sales · ${money(cur.refundsUsd)}` : money(cur.refundsUsd), P && delta(cur.refundsN, P.refundsN, true)),
       kpi('Payment success', pct(cur.successRate), `${num(cur.failed)} failed · ${num(cur.abandoned)} not completed`, P && delta(cur.successRate, P.successRate), 'Succeeded ÷ all payment attempts'),
@@ -605,7 +608,7 @@
     const unit = { day: 'day', week: 'week', month: 'month' }[c.group];
 
     const hourLabels = Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0'));
-    const tzShort = state.tz === 'UTC' ? 'UTC' : 'IST';
+    const tzS = tzShort(state.tz);
 
     // Daily table (newest first)
     const brandCols = c.brandOrder.filter((b) => state.brand === 'all' || b === state.brand);
@@ -625,7 +628,7 @@
           <div class="segs">${groups}</div>
           ${sel('range', 'cal', rangeOpts)}
           ${sel('brand', 'box', brandOpts)}
-          ${sel('tz', 'clock', `<option value="Asia/Kolkata" ${state.tz !== 'UTC' ? 'selected' : ''}>IST</option><option value="UTC" ${state.tz === 'UTC' ? 'selected' : ''}>UTC</option>`)}
+          ${sel('tz', 'clock', `<option value="${esc(localTz())}" ${state.tz !== 'UTC' ? 'selected' : ''}>Local (${esc(tzShort(localTz()))})</option><option value="UTC" ${state.tz === 'UTC' ? 'selected' : ''}>UTC</option>`)}
           <button class="ib ${syncing ? 'spin' : ''}" data-act="sync" title="Sync now" ${syncing ? 'disabled' : ''}>${ic('sync')}</button>
           <button class="ib ${state.showSettings ? 'on' : ''}" data-act="settings" title="Settings">${ic('gear')}</button>
         </div>
@@ -649,7 +652,7 @@
       ${XH.top}
       <section class="sec" id="sec-breakdowns"><div class="sech"><h2>Breakdowns</h2><p>For the selected range.</p></div>
       <div class="grid2">
-        <div class="card"><div class="ch"><h3>Sales by hour (${tzShort})</h3></div>${barChart('hour', { labels: hourLabels, series: [{ name: 'Sales', color: '#A6E500', values: c.hours }], height: 200, W: 560, tipTitle: (i) => `${hourLabels[i]}:00–${hourLabels[i]}:59 ${tzShort}` })}</div>
+        <div class="card"><div class="ch"><h3>Sales by hour (${tzS})</h3></div>${barChart('hour', { labels: hourLabels, series: [{ name: 'Sales', color: '#A6E500', values: c.hours }], height: 200, W: 560, tipTitle: (i) => `${hourLabels[i]}:00–${hourLabels[i]}:59 ${tzS}` })}</div>
         <div class="card"><div class="ch"><h3>Average sales by weekday</h3></div>${barChart('wd', { labels: [1, 2, 3, 4, 5, 6, 0].map((d) => WD[d]), series: [{ name: 'Avg sales', color: '#8E51FF', values: [1, 2, 3, 4, 5, 6, 0].map((d) => +c.wdAvg[d].toFixed(1)) }], fmt: (v) => (Math.round(v * 10) / 10).toString(), height: 200, W: 560 })}</div>
       </div>
       <div class="grid3">
@@ -665,7 +668,7 @@
         <div class="ch"><h3>${{ day: 'Daily', week: 'Weekly', month: 'Monthly' }[c.group]} breakdown</h3><button class="btn" data-act="csv">${ic('csv')}Export CSV</button></div>
         <div class="daily-wrap"><table class="daily"><thead><tr><th>${unit[0].toUpperCase() + unit.slice(1)}</th>${thBrands}<th class="n">Sales</th><th class="n">Gross</th><th class="n">Net</th><th class="n">Refunds</th><th class="n">Failed</th><th class="n">Not completed</th></tr></thead><tbody>${tRows}</tbody></table></div>
       </div>
-      <div class="foot">Dodo Insights+ · ${num(c.detailed)} / ${num(c.succeeded)} sales with full details · Net = gross − tax − refunds − estimated Dodo fees</div>
+      <div class="foot">Insights+ (unofficial) · ${num(c.detailed)} / ${num(c.succeeded)} sales with full details · Net ≈ gross − tax − refunds − estimated Dodo fees (4% + 40¢, +1.5% international)</div>
       <div class="tt"></div>
     </div>`);
     if (keepScroll) root.querySelector('.daily-wrap').scrollTop = keepScroll;
@@ -725,6 +728,13 @@
     const act = el.dataset.act;
     if (act === 'settings') { state.showSettings = !state.showSettings; render(); }
     else if (act === 'sync') maybeSync(true);
+    else if (act === 'savenames') {
+      const brands = {};
+      for (const inp of root.querySelectorAll('input[data-brand]')) { const v = inp.value.trim(); if (v) brands[inp.dataset.brand] = v; }
+      customNames = { brands };
+      chrome.storage.local.set({ customNames });
+      render();
+    }
     else if (act === 'spend') {
       const v = parseFloat(root.getElementById('di-spend')?.value);
       state.adSpend = Number.isFinite(v) && v > 0 ? v : 0;
