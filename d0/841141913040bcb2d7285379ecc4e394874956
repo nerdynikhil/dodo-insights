@@ -1,0 +1,33 @@
+names.local.example.json
+  s_7004d686ca5d5d::t_b4e39ad822682c 7-9,11
+README.md
+  s_7004d686ca5d5d::t_451d0a01a3b730 1-3,13,16-17,33-39,51-55
+PRIVACY.md
+  s_7004d686ca5d5d::t_b84758df331142 1-25
+content.js
+  s_7004d686ca5d5d::t_b4e39ad822682c 6-10,13,15-16,21,31,67,73,177-182,521-527,535,548,588,611,631,655,731-737
+  s_7004d686ca5d5d::t_041f7fd473bfd5 671
+manifest.json
+  s_7004d686ca5d5d::t_b84758df331142 3-13
+background.js
+  s_7004d686ca5d5d::t_68b14c83837f6d 101
+insights.js
+  s_7004d686ca5d5d::t_68b14c83837f6d 415,466
+  s_7004d686ca5d5d::t_b4e39ad822682c 382,475,516,577
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d0841141913040bcb2d7285379ecc4e394874956",
+  "prompts": {},
+  "sessions": {
+    "s_7004d686ca5d5d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d2cb1ae4-2aef-4329-8f61-c49ea8dcb0a1",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Nikhil Barik <nikhil.barik@telekom-digital.com>"
+    }
+  }
+}
