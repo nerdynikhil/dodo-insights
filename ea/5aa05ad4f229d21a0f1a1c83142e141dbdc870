@@ -1,0 +1,19 @@
+store/listing.md
+  s_7004d686ca5d5d::t_fe2cf12582ec34 1-52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ea5aa05ad4f229d21a0f1a1c83142e141dbdc870",
+  "prompts": {},
+  "sessions": {
+    "s_7004d686ca5d5d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d2cb1ae4-2aef-4329-8f61-c49ea8dcb0a1",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Nikhil Barik <nikhil.barik@telekom-digital.com>"
+    }
+  }
+}
